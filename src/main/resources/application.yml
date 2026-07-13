@@ -3,8 +3,11 @@ spring:
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
-      connect-timeout: 2s
-      timeout: 2s
+      password: ${REDIS_PASSWORD:}
+      ssl:
+        enabled: ${REDIS_SSL:false}
+      connect-timeout: 3s
+      timeout: 3s
       lettuce:
         pool:
           max-active: 16
@@ -12,7 +15,7 @@ spring:
           min-idle: 2
 
 server:
-  port: 8080
+  port: ${PORT:8080}
 
 ratelimiter:
   # algorithm: token-bucket | sliding-window
