@@ -1,0 +1,62 @@
+spring:
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      connect-timeout: 2s
+      timeout: 2s
+      lettuce:
+        pool:
+          max-active: 16
+          max-idle: 8
+          min-idle: 2
+
+server:
+  port: 8080
+
+ratelimiter:
+  # algorithm: token-bucket | sliding-window
+  algorithm: ${RATELIMITER_ALGORITHM:token-bucket}
+
+  # Default policy applied to any API key not explicitly listed
+  default-policy:
+    limit: 10           # max requests per window (also = bucket capacity)
+    window-seconds: 60  # refill period / window size
+    burst: 10           # token-bucket: max burst (same as limit for simple setups)
+
+  # Per-key overrides — key maps to the literal X-API-Key header value
+  key-policies:
+    premium-key-001:
+      limit: 100
+      window-seconds: 60
+      burst: 100
+    trial-key-999:
+      limit: 3
+      window-seconds: 60
+      burst: 3
+    demo:
+      limit: 5
+      window-seconds: 10
+      burst: 5
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    tags:
+      application: rate-limiter-service
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs
+
+logging:
+  level:
+    com.nikita.ratelimiter: INFO

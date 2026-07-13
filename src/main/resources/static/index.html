@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rate Limiter Demo</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #0f172a;
+    color: #e2e8f0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 2rem;
+  }
+
+  h1 { font-size: 1.8rem; font-weight: 700; margin-bottom: 0.25rem; color: #f8fafc; }
+  p.subtitle { color: #94a3b8; margin-bottom: 2rem; font-size: 0.95rem; }
+
+  .card {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    padding: 1.5rem;
+    width: 100%;
+    max-width: 720px;
+    margin-bottom: 1.5rem;
+  }
+
+  .card h2 { font-size: 1rem; font-weight: 600; color: #94a3b8; text-transform: uppercase;
+             letter-spacing: 0.05em; margin-bottom: 1rem; }
+
+  .row { display: flex; gap: 0.75rem; align-items: flex-end; flex-wrap: wrap; margin-bottom: 1rem; }
+
+  label { font-size: 0.8rem; color: #94a3b8; display: block; margin-bottom: 0.3rem; }
+
+  input[type=text], input[type=number] {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    color: #e2e8f0;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.9rem;
+    width: 100%;
+  }
+  input:focus { outline: none; border-color: #6366f1; }
+
+  .field { flex: 1; min-width: 140px; }
+
+  button {
+    padding: 0.55rem 1.25rem;
+    border: none;
+    border-radius: 6px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  button:hover { opacity: 0.85; }
+  button.primary { background: #6366f1; color: #fff; }
+  button.secondary { background: #334155; color: #e2e8f0; }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+  }
+  .stat {
+    background: #0f172a;
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    text-align: center;
+  }
+  .stat .value { font-size: 1.8rem; font-weight: 700; }
+  .stat .label { font-size: 0.75rem; color: #94a3b8; margin-top: 0.2rem; }
+  .stat.allowed .value { color: #4ade80; }
+  .stat.blocked .value { color: #f87171; }
+  .stat.total   .value { color: #a78bfa; }
+
+  .grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    min-height: 60px;
+  }
+
+  .dot {
+    width: 22px;
+    height: 22px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    font-weight: 700;
+    cursor: default;
+    transition: transform 0.1s;
+  }
+  .dot:hover { transform: scale(1.3); }
+  .dot.ok  { background: #166534; color: #4ade80; }
+  .dot.err { background: #7f1d1d; color: #f87171; }
+  .dot.pending { background: #1e3a5f; color: #93c5fd; }
+
+  .log {
+    font-size: 0.78rem;
+    font-family: "SF Mono", "Fira Code", monospace;
+    color: #64748b;
+    max-height: 130px;
+    overflow-y: auto;
+    line-height: 1.6;
+  }
+  .log .ok  { color: #4ade80; }
+  .log .err { color: #f87171; }
+
+  .progress-bar {
+    height: 4px;
+    background: #1e293b;
+    border-radius: 2px;
+    overflow: hidden;
+    margin-bottom: 1rem;
+  }
+  .progress-fill {
+    height: 100%;
+    background: #6366f1;
+    border-radius: 2px;
+    transition: width 0.15s linear;
+    width: 0%;
+  }
+</style>
+</head>
+<body>
+
+<h1>Rate Limiter Demo</h1>
+<p class="subtitle">Fire rapid requests and watch the 429s roll in.</p>
+
+<div class="card">
+  <h2>Configuration</h2>
+  <div class="row">
+    <div class="field">
+      <label>X-API-Key</label>
+      <input type="text" id="apiKey" value="demo" placeholder="e.g. demo, premium-key-001">
+    </div>
+    <div class="field" style="max-width:130px">
+      <label>Requests</label>
+      <input type="number" id="reqCount" value="20" min="1" max="200">
+    </div>
+    <div class="field" style="max-width:130px">
+      <label>Concurrency</label>
+      <input type="number" id="concurrency" value="5" min="1" max="20">
+    </div>
+    <div style="display:flex;gap:0.5rem;padding-bottom:1px">
+      <button class="primary" onclick="runTest()">Run</button>
+      <button class="secondary" onclick="resetAll()">Reset</button>
+    </div>
+  </div>
+  <p style="font-size:0.8rem;color:#64748b">
+    Try keys: <code>demo</code> (5/10s), <code>premium-key-001</code> (100/60s), <code>trial-key-999</code> (3/60s)
+  </p>
+</div>
+
+<div class="card">
+  <h2>Results</h2>
+  <div class="stats">
+    <div class="stat total">
+      <div class="value" id="totalCount">0</div>
+      <div class="label">Total</div>
+    </div>
+    <div class="stat allowed">
+      <div class="value" id="allowedCount">0</div>
+      <div class="label">200 Allowed</div>
+    </div>
+    <div class="stat blocked">
+      <div class="value" id="blockedCount">0</div>
+      <div class="label">429 Blocked</div>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+  <div class="grid" id="dotGrid"></div>
+</div>
+
+<div class="card">
+  <h2>Request Log</h2>
+  <div class="log" id="logEl"></div>
+</div>
+
+<script>
+  let running = false;
+  let total = 0, allowed = 0, blocked = 0;
+
+  function resetAll() {
+    total = allowed = blocked = 0;
+    updateCounters();
+    document.getElementById('dotGrid').innerHTML = '';
+    document.getElementById('logEl').innerHTML = '';
+    document.getElementById('progressFill').style.width = '0%';
+    running = false;
+  }
+
+  function updateCounters() {
+    document.getElementById('totalCount').textContent   = total;
+    document.getElementById('allowedCount').textContent = allowed;
+    document.getElementById('blockedCount').textContent = blocked;
+  }
+
+  function addDot(status, index) {
+    const grid = document.getElementById('dotGrid');
+    const dot = document.createElement('div');
+    dot.className = 'dot pending';
+    dot.id = 'dot-' + index;
+    dot.title = '#' + (index + 1) + ' pending';
+    dot.textContent = '·';
+    grid.appendChild(dot);
+    return dot;
+  }
+
+  function updateDot(index, status, remaining) {
+    const dot = document.getElementById('dot-' + index);
+    if (!dot) return;
+    if (status === 200) {
+      dot.className = 'dot ok';
+      dot.textContent = remaining !== null ? remaining : '✓';
+      dot.title = '#' + (index + 1) + ' → 200 (remaining: ' + remaining + ')';
+    } else {
+      dot.className = 'dot err';
+      dot.textContent = '✕';
+      dot.title = '#' + (index + 1) + ' → 429 blocked';
+    }
+  }
+
+  function log(msg, cls) {
+    const el = document.getElementById('logEl');
+    const line = document.createElement('div');
+    line.className = cls || '';
+    line.textContent = msg;
+    el.appendChild(line);
+    el.scrollTop = el.scrollHeight;
+  }
+
+  async function fireOne(key, index, reqTotal) {
+    try {
+      const resp = await fetch('/api/v1/ping', {
+        headers: { 'X-API-Key': key }
+      });
+      const remaining = resp.headers.get('X-RateLimit-Remaining');
+      const limit     = resp.headers.get('X-RateLimit-Limit');
+
+      total++;
+      updateCounters();
+      document.getElementById('progressFill').style.width =
+        Math.round((total / reqTotal) * 100) + '%';
+
+      if (resp.status === 200) {
+        allowed++;
+        updateDot(index, 200, remaining);
+        log(`#${index + 1}  200 OK   remaining=${remaining}/${limit}`, 'ok');
+      } else {
+        blocked++;
+        updateDot(index, 429, null);
+        const retry = resp.headers.get('Retry-After');
+        log(`#${index + 1}  429 BLOCKED   retry-after=${retry}s`, 'err');
+      }
+      updateCounters();
+    } catch (err) {
+      total++;
+      updateDot(index, 0, null);
+      log(`#${index + 1}  ERROR: ${err.message}`, 'err');
+    }
+  }
+
+  async function runTest() {
+    if (running) return;
+    running = true;
+    resetAll();
+
+    const key         = document.getElementById('apiKey').value.trim() || 'demo';
+    const reqCount    = Math.min(200, parseInt(document.getElementById('reqCount').value) || 20);
+    const concurrency = Math.min(20, parseInt(document.getElementById('concurrency').value) || 5);
+
+    // Pre-create all dots
+    for (let i = 0; i < reqCount; i++) addDot('pending', i);
+
+    log(`Firing ${reqCount} requests with key="${key}", concurrency=${concurrency}`);
+
+    // Process in concurrency-bounded batches
+    const indices = Array.from({length: reqCount}, (_, i) => i);
+    while (indices.length > 0) {
+      const batch = indices.splice(0, concurrency);
+      await Promise.all(batch.map(i => fireOne(key, i, reqCount)));
+    }
+
+    log(`Done. ${allowed} allowed, ${blocked} blocked out of ${total} total.`);
+    running = false;
+  }
+</script>
+</body>
+</html>

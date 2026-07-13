@@ -1,0 +1,23 @@
+spring:
+  autoconfigure:
+    # Redis requires a running server — exclude all Redis auto-configuration so
+    # tests run without any Redis dependency.
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
+
+ratelimiter:
+  # In-memory limiter is activated by @Profile("test") in RateLimiterConfig.
+  # The algorithm property is only used by the Redis beans (also guarded by @Profile("!test")).
+  algorithm: token-bucket
+
+  default-policy:
+    limit: 5
+    window-seconds: 60
+    burst: 5
+
+  key-policies:
+    fast-key:
+      limit: 2
+      window-seconds: 60
+      burst: 2
