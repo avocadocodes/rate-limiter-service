@@ -2,6 +2,9 @@
 
 A distributed API rate-limiting service built as a classic system-design exercise. It enforces per-API-key request quotas across multiple application instances using Redis as the shared state store, with two selectable algorithms and sub-millisecond overhead per request.
 
+**Live demo:** https://rate-limiter-service-x64a.onrender.com — open it and hit **Run** to watch the limiter allow the budget then return `429`.
+*(free-tier hosting sleeps when idle; the first request takes ~40s to wake it)*
+
 ![Rate limiter demo — allowed requests turn green, throttled requests return 429](docs/demo.png)
 
 *The bundled demo page: fire a burst on one API key and watch the limiter allow the budget (green) then reject the rest with `429` (red). Run it with `docker compose up`.*
